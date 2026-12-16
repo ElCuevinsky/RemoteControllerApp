@@ -43,6 +43,6 @@ HDMI 1/MHL, HDMI 2 (conectadas), HDMI 3 y 4 (sin señal), Video 1, Video 2/Compo
 
 ## Pendiente de probar
 
-- **Encender desde espera**: probar `setPowerStatus {"status":true}` con la TV en standby, y Wake-on-LAN (`getWolMode` / `setWolMode` existen; activar WoL en la TV). Si falla, documentar la limitación.
+- **Encender desde espera**: REST `setPowerStatus true` devuelve "power on not supported" (error 15). **Wake-on-LAN funciona** (paquete mágico UDP a broadcast 192.168.1.255:9 con la MAC de `getSystemInformation`, con "Remote start" activado en la TV). Encender = WoL; apagar = IRCC `PowerOff`.
 - Tecla de Apps: decidir entre `Home` y lanzar apps por `setActiveApp` si existe.
 - Latencia con conexión keep-alive reutilizada (las cifras de arriba son con `curl` nuevo cada vez).
