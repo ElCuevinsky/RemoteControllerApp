@@ -23,7 +23,20 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error
 
+    /** null = comprobando; true = TV encendida y alcanzable; false = apagada o sin conexión. */
+    private val _connected = MutableStateFlow<Boolean?>(null)
+    val connected: StateFlow<Boolean?> = _connected
+
+    /** Una sola consulta de estado al abrir la app (sin polling). */
+    fun checkConnection() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val s = store.settings.first()
+            _connected.value = if (s.ip.isBlank()) false else client.isOn(s.ip, s.psk)
+        }
+    }
+
     init {
+        checkConnection()
         viewModelScope.launch(Dispatchers.IO) {
             for (name in queue) send(name)
         }
@@ -59,7 +72,7 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun settingsChanged() { codes.invalidate(); _error.value = null }
+    fun settingsChanged() { codes.invalidate(); _error.value = null; checkConnection() }
 
     private suspend fun send(name: String) {
         val s = store.settings.first()

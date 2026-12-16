@@ -7,6 +7,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.filled.*
@@ -30,6 +32,7 @@ private val KeyShape = RoundedCornerShape(20.dp)
 @Composable
 fun RemoteScreen(vm: RemoteViewModel, onOpenSettings: () -> Unit) {
     val error by vm.error.collectAsState()
+    val connected by vm.connected.collectAsState()
     Column(
         Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
             .verticalScroll(rememberScrollState()).padding(16.dp),
@@ -45,6 +48,10 @@ fun RemoteScreen(vm: RemoteViewModel, onOpenSettings: () -> Unit) {
             Spacer(Modifier.width(12.dp))
             Text("BRAVIA KDL-55W950B", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             IconButton(onClick = onOpenSettings) { Icon(Icons.Default.Settings, "Ajustes") }
+        }
+        when (connected) {
+            false -> Text("TV apagada o sin conexión", color = Color.Gray, style = MaterialTheme.typography.bodySmall)
+            else -> {}
         }
         if (error != null) {
             Text(error!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -145,8 +152,8 @@ private fun DPad(vm: RemoteViewModel) {
         Box(Modifier.fillMaxSize().clip(CircleShape).background(Pad))
         arrow("Up", Alignment.TopCenter, Icons.Default.KeyboardArrowUp, vm)
         arrow("Down", Alignment.BottomCenter, Icons.Default.KeyboardArrowDown, vm)
-        arrow("Left", Alignment.CenterStart, Icons.Default.KeyboardArrowLeft, vm)
-        arrow("Right", Alignment.CenterEnd, Icons.Default.KeyboardArrowRight, vm)
+        arrow("Left", Alignment.CenterStart, Icons.AutoMirrored.Filled.KeyboardArrowLeft, vm)
+        arrow("Right", Alignment.CenterEnd, Icons.AutoMirrored.Filled.KeyboardArrowRight, vm)
         RemoteButton(
             onPress = { vm.press("Confirm") },
             modifier = Modifier.size(110.dp),

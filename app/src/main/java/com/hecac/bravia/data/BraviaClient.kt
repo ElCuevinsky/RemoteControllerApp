@@ -66,9 +66,7 @@ class BraviaClient(
     /** Wake-on-LAN: paquete mágico UDP al broadcast de la subred y al global. */
     suspend fun wakeOnLan(host: String, mac: String): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
-            val m = mac.split(":", "-").map { it.toInt(16).toByte() }.toByteArray()
-            require(m.size == 6) { "MAC inválida" }
-            val payload = ByteArray(6) { 0xFF.toByte() } + ByteArray(96) { m[it % 6] }
+            val payload = magicPacket(mac)
             val subnet = host.substringBeforeLast('.') + ".255"
             java.net.DatagramSocket().use { s ->
                 s.broadcast = true
@@ -76,6 +74,15 @@ class BraviaClient(
                     s.send(java.net.DatagramPacket(payload, payload.size, java.net.InetAddress.getByName(addr), 9))
                 }
             }
+        }
+    }
+
+    companion object {
+        /** Paquete mágico WoL: 6 x 0xFF + 16 repeticiones de la MAC. */
+        fun magicPacket(mac: String): ByteArray {
+            val m = mac.split(":", "-").map { it.toInt(16).toByte() }.toByteArray()
+            require(m.size == 6) { "MAC inválida" }
+            return ByteArray(6) { 0xFF.toByte() } + ByteArray(96) { m[it % 6] }
         }
     }
 

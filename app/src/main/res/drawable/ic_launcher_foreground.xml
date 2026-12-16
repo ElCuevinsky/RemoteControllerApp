@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- cuerpo del control -->
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M40,24h28a6,6 0 0 1 6,6v48a6,6 0 0 1 -6,6H40a6,6 0 0 1 -6,-6V30a6,6 0 0 1 6,-6z" />
+    <!-- botón power -->
+    <path android:fillColor="#C93C3C"
+        android:pathData="M54,31m-4,0a4,4 0 1 1 8,0a4,4 0 1 1 -8,0" />
+    <!-- d-pad -->
+    <path android:fillColor="#16161A"
+        android:pathData="M54,52m-10,0a10,10 0 1 1 20,0a10,10 0 1 1 -20,0" />
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M54,52m-4,0a4,4 0 1 1 8,0a4,4 0 1 1 -8,0" />
+    <!-- botones -->
+    <path android:fillColor="#16161A"
+        android:pathData="M42,68h8v5h-8zM58,68h8v5h-8z" />
+</vector>
