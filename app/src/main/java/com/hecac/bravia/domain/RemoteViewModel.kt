@@ -23,6 +23,14 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error
 
+    private val _notice = MutableStateFlow<String?>(null)
+    val notice: StateFlow<String?> = _notice
+
+    private fun notify(text: String) {
+        _notice.value = text
+        viewModelScope.launch { kotlinx.coroutines.delay(6000); if (_notice.value == text) _notice.value = null }
+    }
+
     /** null = comprobando; true = TV encendida y alcanzable; false = apagada o sin conexión. */
     private val _connected = MutableStateFlow<Boolean?>(null)
     val connected: StateFlow<Boolean?> = _connected
@@ -50,12 +58,16 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.IO) {
             val s = store.settings.first()
             if (s.ip.isBlank()) { _error.value = "Configura la IP de la TV"; return@launch }
-            if (client.isOn(s.ip, s.psk)) { send("PowerOff"); return@launch }
+            if (client.isOn(s.ip, s.psk)) { notify("Apagando la TV…"); send("PowerOff"); return@launch }
             val mac = store.mac()
             if (mac == null) { _error.value = "Falta la MAC: usa Probar conexión con la TV encendida"; return@launch }
             client.wakeOnLan(s.ip, mac).fold(
-                onSuccess = { _error.value = null },
-                onFailure = { _error.value = "No se pudo enviar Wake-on-LAN" },
+                onSuccess = {
+                    _error.value = null
+                    notify("Wake-on-LAN enviado; la TV tarda unos segundos en encender")
+                    kotlinx.coroutines.delay(10_000); checkConnection()
+                },
+                onFailure = { _error.value = "No se pudo enviar Wake-on-LAN: ${it.message}" },
             )
         }
     }

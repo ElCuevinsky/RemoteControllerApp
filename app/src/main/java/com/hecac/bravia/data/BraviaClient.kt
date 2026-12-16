@@ -68,10 +68,15 @@ class BraviaClient(
         runCatching {
             val payload = magicPacket(mac)
             val subnet = host.substringBeforeLast('.') + ".255"
+            val targets = listOf(subnet, "255.255.255.255", host.substringBefore(':'))
             java.net.DatagramSocket().use { s ->
                 s.broadcast = true
-                for (addr in listOf(subnet, "255.255.255.255")) {
-                    s.send(java.net.DatagramPacket(payload, payload.size, java.net.InetAddress.getByName(addr), 9))
+                // Varias rondas y puertos 9 y 7: un solo UDP puede perderse en Wi-Fi.
+                repeat(3) {
+                    for (addr in targets) for (port in intArrayOf(9, 7)) {
+                        s.send(java.net.DatagramPacket(payload, payload.size, java.net.InetAddress.getByName(addr), port))
+                    }
+                    Thread.sleep(150)
                 }
             }
         }

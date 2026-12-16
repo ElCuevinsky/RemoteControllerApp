@@ -33,6 +33,7 @@ private val KeyShape = RoundedCornerShape(20.dp)
 fun RemoteScreen(vm: RemoteViewModel, onOpenSettings: () -> Unit) {
     val error by vm.error.collectAsState()
     val connected by vm.connected.collectAsState()
+    val notice by vm.notice.collectAsState()
     Column(
         Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
             .verticalScroll(rememberScrollState()).padding(16.dp),
@@ -53,6 +54,7 @@ fun RemoteScreen(vm: RemoteViewModel, onOpenSettings: () -> Unit) {
             false -> Text("TV apagada o sin conexión", color = Color.Gray, style = MaterialTheme.typography.bodySmall)
             else -> {}
         }
+        notice?.let { Text(it, color = Color.Gray, style = MaterialTheme.typography.bodySmall) }
         if (error != null) {
             Text(error!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
