@@ -32,6 +32,33 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
     /** Llamar en tap-down. `name` es el nombre IRCC de la TV (Up, Home, Confirm...). */
     fun press(name: String) { queue.trySend(name) }
 
+    /** Encendido/apagado: si la TV responde "active" se apaga; si no, Wake-on-LAN. */
+    fun togglePower() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val s = store.settings.first()
+            if (s.ip.isBlank()) { _error.value = "Configura la IP de la TV"; return@launch }
+            if (client.isOn(s.ip, s.psk)) { send("PowerOff"); return@launch }
+            val mac = store.mac()
+            if (mac == null) { _error.value = "Falta la MAC: usa Probar conexión con la TV encendida"; return@launch }
+            client.wakeOnLan(s.ip, mac).fold(
+                onSuccess = { _error.value = null },
+                onFailure = { _error.value = "No se pudo enviar Wake-on-LAN" },
+            )
+        }
+    }
+
+    /** Cambia a HDMI 1..4. */
+    fun setHdmi(port: Int) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val s = store.settings.first()
+            client.rpc(s.ip, s.psk, "avContent", "setPlayContent",
+                """[{"uri":"extInput:hdmi?port=$port"}]""").fold(
+                onSuccess = { _error.value = null },
+                onFailure = { _error.value = "Sin conexión con la TV" },
+            )
+        }
+    }
+
     fun settingsChanged() { codes.invalidate(); _error.value = null }
 
     private suspend fun send(name: String) {

@@ -37,6 +37,12 @@ fun RemoteScreen(vm: RemoteViewModel, onOpenSettings: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            RemoteButton(
+                onPress = { vm.togglePower() },
+                modifier = Modifier.size(48.dp).padding(end = 0.dp),
+                shape = CircleShape, color = Color(0xFFC93C3C),
+            ) { Icon(Icons.Default.PowerSettingsNew, "Encender/apagar") }
+            Spacer(Modifier.width(12.dp))
             Text("BRAVIA KDL-55W950B", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             IconButton(onClick = onOpenSettings) { Icon(Icons.Default.Settings, "Ajustes") }
         }
@@ -77,6 +83,16 @@ fun RemoteScreen(vm: RemoteViewModel, onOpenSettings: () -> Unit) {
             ColorKey(vm, "Green", Color(0xFF3A9150))
             ColorKey(vm, "Yellow", Color(0xFFC49A35))
             ColorKey(vm, "Blue", Color(0xFF3F67C9))
+        }
+
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            for (n in 1..4) {
+                RemoteButton(
+                    onPress = { vm.setHdmi(n) },
+                    modifier = Modifier.weight(1f).height(56.dp),
+                    shape = KeyShape, color = Key,
+                ) { Text("HDMI $n") }
+            }
         }
     }
 }

@@ -47,14 +47,37 @@ class BraviaClient(
             .build(),
     )
 
-    /** Prueba de conexión: devuelve el modelo (p. ej. KDL-55W950B). */
-    suspend fun testConnection(host: String, psk: String): Result<String> =
+    data class SystemInfo(val model: String, val mac: String)
+
+    /** Prueba de conexión: modelo (p. ej. KDL-55W950B) y MAC para Wake-on-LAN. */
+    suspend fun testConnection(host: String, psk: String): Result<SystemInfo> =
         rpc(host, psk, "system", "getSystemInformation").mapCatching { body ->
             val root = Json.parseToJsonElement(body).jsonObject
             val result = root["result"]?.jsonArray
                 ?: error("Respuesta sin resultado: ${root["error"]}")
-            result.first().jsonObject["model"]!!.jsonPrimitive.content
+            val o = result.first().jsonObject
+            SystemInfo(o["model"]!!.jsonPrimitive.content, o["macAddr"]!!.jsonPrimitive.content)
         }
+
+    /** true si la TV está encendida; false si está en espera o no responde. */
+    suspend fun isOn(host: String, psk: String): Boolean =
+        rpc(host, psk, "system", "getPowerStatus").getOrNull()?.contains("\"active\"") == true
+
+    /** Wake-on-LAN: paquete mágico UDP al broadcast de la subred y al global. */
+    suspend fun wakeOnLan(host: String, mac: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val m = mac.split(":", "-").map { it.toInt(16).toByte() }.toByteArray()
+            require(m.size == 6) { "MAC inválida" }
+            val payload = ByteArray(6) { 0xFF.toByte() } + ByteArray(96) { m[it % 6] }
+            val subnet = host.substringBeforeLast('.') + ".255"
+            java.net.DatagramSocket().use { s ->
+                s.broadcast = true
+                for (addr in listOf(subnet, "255.255.255.255")) {
+                    s.send(java.net.DatagramPacket(payload, payload.size, java.net.InetAddress.getByName(addr), 9))
+                }
+            }
+        }
+    }
 
     private suspend fun call(request: Request): Result<String> = withContext(Dispatchers.IO) {
         runCatching {

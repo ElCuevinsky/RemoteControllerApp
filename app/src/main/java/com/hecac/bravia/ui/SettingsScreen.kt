@@ -50,7 +50,7 @@ fun SettingsScreen(store: TvSettingsStore, client: BraviaClient) {
                 scope.launch {
                     store.save(TvSettings(ip, psk))
                     status = client.testConnection(ip.trim(), psk).fold(
-                        onSuccess = { "Conectado: $it" },
+                        onSuccess = { store.saveMac(it.mac); "Conectado: ${it.model}" },
                         onFailure = { "Error: ${it.message ?: it.javaClass.simpleName}" },
                     )
                     busy = false
