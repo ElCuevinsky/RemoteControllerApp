@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- La TV solo habla HTTP en la LAN. Android no permite filtrar por IP privada,
+     así que se permite cleartext; la app solo contacta la IP configurada. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>
