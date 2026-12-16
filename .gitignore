@@ -1,0 +1,13 @@
+# Android / Gradle
+.gradle/
+build/
+local.properties
+*.apk
+*.aab
+.idea/
+*.iml
+captures/
+
+# Fase 0: respuestas de la TV (pueden contener IP/MAC/PSK)
+docs/probe-output/
+.env
