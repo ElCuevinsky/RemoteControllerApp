@@ -70,6 +70,12 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
         return block(s.copy(ip = ip))
     }
 
+    /** Si aún no hay MAC guardada y la TV responde, la lee y la guarda (necesaria para Wake-on-LAN). */
+    private suspend fun ensureMac(s: TvSettings) {
+        if (store.mac() != null) return
+        client.testConnection(s.ip, s.psk).onSuccess { store.saveMac(it.mac) }
+    }
+
     /** Una sola consulta de estado al abrir la app (sin polling). */
     fun checkConnection() {
         viewModelScope.launch(Dispatchers.IO) {
@@ -78,6 +84,7 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
             var on = client.isOn(s.ip, s.psk)
             if (!on && rediscover(s) != null) on = true
             _connected.value = on
+            if (on) ensureMac(store.settings.first())
         }
     }
 

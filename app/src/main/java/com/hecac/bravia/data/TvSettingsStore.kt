@@ -23,9 +23,9 @@ class TvSettingsStore(private val context: Context) {
     }
 
     suspend fun save(s: TvSettings) {
-        // Al cambiar de TV, los códigos cacheados dejan de valer.
+        // La MAC se conserva: un intento de conexión fallido no debe borrarla.
         context.dataStore.edit {
-            it[ipKey] = s.ip.trim(); it[pskKey] = s.psk; it.remove(irccKey); it.remove(macKey)
+            it[ipKey] = s.ip.trim(); it[pskKey] = s.psk; it.remove(irccKey)
         }
     }
 
