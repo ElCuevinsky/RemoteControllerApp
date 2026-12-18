@@ -5,13 +5,17 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.hecac.bravia.data.BraviaClient
 import com.hecac.bravia.data.IrccCodes
+import com.hecac.bravia.data.TvSettings
 import com.hecac.bravia.data.TvSettingsStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** Cola de comandos: la UI nunca espera a la TV; solo se marca error si falla. */
 class RemoteViewModel(app: Application) : AndroidViewModel(app) {
@@ -28,18 +32,52 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun notify(text: String) {
         _notice.value = text
-        viewModelScope.launch { kotlinx.coroutines.delay(6000); if (_notice.value == text) _notice.value = null }
+        viewModelScope.launch { delay(6000); if (_notice.value == text) _notice.value = null }
     }
 
     /** null = comprobando; true = TV encendida y alcanzable; false = apagada o sin conexión. */
     private val _connected = MutableStateFlow<Boolean?>(null)
     val connected: StateFlow<Boolean?> = _connected
 
+    private val scanLock = Mutex()
+    private var lastScan = 0L
+
+    /**
+     * Si la TV cambió de IP, la busca en la misma subred (/24) y actualiza la IP guardada.
+     * Como mucho un escaneo cada 20 s. Devuelve la IP nueva o null.
+     */
+    private suspend fun rediscover(s: TvSettings): String? {
+        if (s.ip.isBlank() || !scanLock.tryLock()) return null
+        try {
+            val now = System.currentTimeMillis()
+            if (now - lastScan < 20_000) return null
+            lastScan = now
+            val prefix = s.ip.substringBeforeLast('.')
+            val hosts = (1..254).map { "$prefix.$it" }.filter { it != s.ip }
+            val ip = client.findTv(hosts, s.psk, store.mac()) ?: return null
+            store.updateIp(ip)
+            notify("TV encontrada en una IP nueva: $ip")
+            return ip
+        } finally { scanLock.unlock() }
+    }
+
+    /** Ejecuta `block`; si falla, busca la TV por si cambió de IP y reintenta una vez. */
+    private suspend fun <T> withRediscovery(block: suspend (TvSettings) -> Result<T>): Result<T> {
+        val s = store.settings.first()
+        val r = block(s)
+        if (r.isSuccess) return r
+        val ip = rediscover(s) ?: return r
+        return block(s.copy(ip = ip))
+    }
+
     /** Una sola consulta de estado al abrir la app (sin polling). */
     fun checkConnection() {
         viewModelScope.launch(Dispatchers.IO) {
             val s = store.settings.first()
-            _connected.value = if (s.ip.isBlank()) false else client.isOn(s.ip, s.psk)
+            if (s.ip.isBlank()) { _connected.value = false; return@launch }
+            var on = client.isOn(s.ip, s.psk)
+            if (!on && rediscover(s) != null) on = true
+            _connected.value = on
         }
     }
 
@@ -65,7 +103,7 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
                 onSuccess = {
                     _error.value = null
                     notify("Wake-on-LAN enviado; la TV tarda unos segundos en encender")
-                    kotlinx.coroutines.delay(10_000); checkConnection()
+                    delay(10_000); checkConnection()
                 },
                 onFailure = { _error.value = "No se pudo enviar Wake-on-LAN: ${it.message}" },
             )
@@ -75,25 +113,23 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
     /** Cambia a HDMI 1..4. */
     fun setHdmi(port: Int) {
         viewModelScope.launch(Dispatchers.IO) {
-            val s = store.settings.first()
-            client.rpc(s.ip, s.psk, "avContent", "setPlayContent",
-                """[{"uri":"extInput:hdmi?port=$port"}]""").fold(
-                onSuccess = { _error.value = null },
-                onFailure = { _error.value = "Sin conexión con la TV" },
-            )
+            val r = withRediscovery { s ->
+                client.rpc(s.ip, s.psk, "avContent", "setPlayContent",
+                    """[{"uri":"extInput:hdmi?port=$port"}]""")
+            }
+            _error.value = if (r.isSuccess) null else "Sin conexión con la TV"
         }
     }
 
     fun settingsChanged() { codes.invalidate(); _error.value = null; checkConnection() }
 
     private suspend fun send(name: String) {
-        val s = store.settings.first()
-        if (s.ip.isBlank()) { _error.value = "Configura la IP de la TV"; return }
-        val code = codes.codeFor(name, s.ip, s.psk)
-        if (code == null) { _error.value = "Sin conexión con la TV"; return }
-        client.sendIrcc(s.ip, s.psk, code).fold(
-            onSuccess = { _error.value = null },
-            onFailure = { _error.value = "Sin conexión con la TV" },
-        )
+        if (store.settings.first().ip.isBlank()) { _error.value = "Configura la IP de la TV"; return }
+        val r = withRediscovery { s ->
+            val code = codes.codeFor(name, s.ip, s.psk)
+                ?: return@withRediscovery Result.failure(IllegalStateException("sin código"))
+            client.sendIrcc(s.ip, s.psk, code)
+        }
+        _error.value = if (r.isSuccess) null else "Sin conexión con la TV"
     }
 }

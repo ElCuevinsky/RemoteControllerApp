@@ -29,6 +29,9 @@ class TvSettingsStore(private val context: Context) {
         }
     }
 
+    /** Cambia solo la IP (misma TV): conserva MAC y códigos IRCC. */
+    suspend fun updateIp(ip: String) { context.dataStore.edit { it[ipKey] = ip } }
+
     suspend fun mac(): String? = context.dataStore.data.first()[macKey]
     suspend fun saveMac(mac: String) { context.dataStore.edit { it[macKey] = mac } }
 

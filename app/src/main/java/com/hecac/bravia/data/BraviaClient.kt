@@ -1,6 +1,13 @@
 package com.hecac.bravia.data
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -58,6 +65,42 @@ class BraviaClient(
             val o = result.first().jsonObject
             SystemInfo(o["model"]!!.jsonPrimitive.content, o["macAddr"]!!.jsonPrimitive.content)
         }
+
+    /**
+     * Busca la TV entre `hosts` (p. ej. 192.168.1.1..254). Acepta la primera que responda
+     * a getSystemInformation con la PSK y, si se conoce, con la misma MAC. Devuelve el host o null.
+     */
+    suspend fun findTv(hosts: List<String>, psk: String, mac: String?): String? = coroutineScope {
+        val fast = http.newBuilder()
+            .connectTimeout(500, TimeUnit.MILLISECONDS).readTimeout(900, TimeUnit.MILLISECONDS).build()
+        val found = CompletableDeferred<String?>()
+        val gate = Semaphore(64)
+        val jobs = hosts.map { host ->
+            launch(Dispatchers.IO) {
+                gate.withPermit {
+                    if (probe(fast, host, psk, mac)) found.complete(host)
+                }
+            }
+        }
+        launch { jobs.joinAll(); found.complete(null) }
+        val result = found.await()
+        coroutineContext.cancelChildren()
+        result
+    }
+
+    private fun probe(fast: OkHttpClient, host: String, psk: String, mac: String?): Boolean = runCatching {
+        val req = Request.Builder()
+            .url("http://$host/sony/system")
+            .header("X-Auth-PSK", psk)
+            .post("""{"method":"getSystemInformation","params":[],"id":1,"version":"1.0"}""".toRequestBody(jsonType))
+            .build()
+        fast.newCall(req).execute().use { r ->
+            if (!r.isSuccessful) return@use false
+            val o = Json.parseToJsonElement(r.body?.string().orEmpty())
+                .jsonObject["result"]!!.jsonArray.first().jsonObject
+            mac == null || o["macAddr"]?.jsonPrimitive?.content.equals(mac, ignoreCase = true)
+        }
+    }.getOrDefault(false)
 
     /** true si la TV está encendida; false si está en espera o no responde. */
     suspend fun isOn(host: String, psk: String): Boolean =

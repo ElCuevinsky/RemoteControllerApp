@@ -72,4 +72,22 @@ class BraviaClientTest {
     @Test fun magicPacket_rejectsBadMac() {
         assertThrows(IllegalArgumentException::class.java) { BraviaClient.magicPacket("54:35:30") }
     }
+
+    private val info = """{"id":1,"result":[{"model":"KDL-55W950B","macAddr":"54:35:30:C2:8A:EB"}]}"""
+
+    @Test fun findTv_picksResponsiveHostWithMatchingMac() = runTest {
+        server.enqueue(MockResponse().setBody(info))
+        // 127.0.0.1:1 rechaza la conexión; el servidor falso es la "TV".
+        val found = client.findTv(listOf("127.0.0.1:1", host), "1234", "54:35:30:c2:8a:eb")
+        assertEquals(host, found)
+    }
+
+    @Test fun findTv_rejectsOtherDevice() = runTest {
+        server.enqueue(MockResponse().setBody(info))
+        assertNull(client.findTv(listOf(host), "1234", "AA:BB:CC:DD:EE:FF"))
+    }
+
+    @Test fun findTv_nullWhenNothingResponds() = runTest {
+        assertNull(client.findTv(listOf("127.0.0.1:1", "127.0.0.1:2"), "1234", null))
+    }
 }
